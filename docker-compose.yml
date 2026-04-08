@@ -1,0 +1,52 @@
+name: letterghost
+
+services:
+  # ── LetterGhost Application ──────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: letterghost-app
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+    volumes:
+      - notes_data:/data/notes
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    networks:
+      - letterghost-net
+    restart: unless-stopped
+
+  # ── Qdrant Vector Database ───────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: letterghost-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - letterghost-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6333/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  notes_data:
+    driver: local
+  qdrant_data:
+    driver: local
+
+networks:
+  letterghost-net:
+    driver: bridge
